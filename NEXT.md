@@ -1,4 +1,16 @@
-# NEXT.md: strutvane-redis, branch `fix/hardening-2026-11-20`
+# NEXT.md: strutvane-redis, branch `fix/framework-0.3-0.4`
+
+## Branch `fix/framework-0.3-0.4` (2026-12-06)
+
+Goal: install into framework 0.3 / 0.4 apps (0.2.0-next.1 declared `^0.2.0-next.0`: npm peer conflict, CLI exit 7).
+
+- Peer + `strutvane.compat` `^0.3.0 || ^0.4.0` (the framework's compat check splits on `||`, checked in 0.3.0, 0.3.4 and 0.4.0 source); dev `@strutvane/framework` `^0.3.4` (lockfile from the registry).
+- **Fix:** the provider registers the `redis` driver in `CacheDriverRegistryToken` and builds the manager with the framework's `createCacheManager` (drivers + app connection). Before, its own copy broke the framework's `database` store and dropped other packages' drivers. Implicit `redis` store and boot-time `area` checks kept; `max_value_bytes` accepted. Tests: `test/unit/provider-cache.test.ts` (real SQLite `database` store next to Redis, another package's driver, limits, fail-closed boot).
+- Changeset `framework-0-3-0-4.md` (minor). Note: `.changeset/pre.json` is in exit mode, so `changeset version` gives **0.2.0** (the 0.2.0-next.1 line exits), not 0.3.0.
+- Gate (Windows, Node 24.21.0, npm 11.19.0, Docker not used; *agent-reported*): `npm run ci` on 0.3.4: 11 files, 84 tests; on a 0.4.0 tarball (`npm install --no-save`, then restored with `npm ci`): 84 tests. Logs: `packages/_work/_test-logs/redis-03-*`.
+- **Not run:** `npm run test:integration` (needs Docker; local Docker was hung). CI does not run it either (the synced workflow runs `npm run ci` only), so the Redis-server suites need a run on a machine with Docker before release.
+- Follow-ups: `Cache.lock()` on Redis stores (framework's optional `CacheLockStore`); a driver for the framework 0.3 queue contract.
+
 
 ## Branch `fix/hardening-2026-11-20` (2026-11-21)
 

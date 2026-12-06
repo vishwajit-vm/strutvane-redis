@@ -78,19 +78,19 @@
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "strutvane": {
-    "compat": "^0.2.0-next.0",
+    "compat": "^0.3.0 || ^0.4.0",
     "installer": "./dist/installer.mjs"
   },
   "dependencies": {
     "@redis/client": "6.3.1"
   },
   "peerDependencies": {
-    "@strutvane/framework": "^0.2.0-next.0"
+    "@strutvane/framework": "^0.3.0 || ^0.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@changesets/cli": "3.0.3",
-    "@strutvane/framework": "0.2.0-next.1",
+    "@strutvane/framework": "^0.3.4",
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "5.1.0",
     "fast-check": "4.10.2",

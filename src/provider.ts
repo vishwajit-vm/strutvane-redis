@@ -5,9 +5,11 @@
  * **What it binds** (in `register()`, so it wins over the framework's defaults):
  * - `RedisConnectionToken`: one lazily opened connection for the whole app (closed on shutdown);
  * - `RedisKeySpaceToken`, `RedisLocksToken`, `RedisRateLimiterToken`;
- * - `CacheManagerToken`: the framework's stores plus `redis` (and any `driver: 'redis'` store in
- *   `config/cache.ts`). With `CACHE_STORE=redis`, `Cache` and the `throttle` middleware count in
- *   Redis, so limits hold across every server;
+ * - the `redis` cache driver, in the framework's `CacheDriverRegistryToken`, so any store in
+ *   `config/cache.ts` can say `{ driver: 'redis' }`;
+ * - `CacheManagerToken`: the framework's own manager (`memory`, `file`, `database` and every
+ *   registered driver) plus an implicit `redis` store. With `CACHE_STORE=redis`, `Cache` and the
+ *   `throttle` middleware count in Redis, so limits hold across every server;
  * - `SessionStoreToken`: the Redis session store, when `SESSION_DRIVER=redis`;
  * - `IdempotencyStoreToken`: the Redis idempotency store, when the default cache store is a Redis
  *   store (the app has declared Redis its shared state; a memory store would let a retry that
@@ -24,7 +26,9 @@
  */
 import {
   type Application,
+  CacheDriverRegistryToken,
   CacheManagerToken,
+  DatabaseConnectionToken,
   IdempotencyStoreToken,
   ServiceProvider,
   SessionStoreToken,
@@ -32,7 +36,12 @@ import {
 import type { Logger } from '@strutvane/framework/contracts'
 import { ClockToken, ErrorRegistryToken, LoggerToken } from '@strutvane/framework/core'
 import { INTERNAL_AREAS } from './areas.ts'
-import { createRedisCacheManager } from './cache-manager.ts'
+import {
+  createRedisCacheManager,
+  prepareRedisCacheConfig,
+  REDIS_CACHE_DRIVER,
+  redisCacheDriver,
+} from './cache-manager.ts'
 import { describeSettings, type RedisSettings, resolveRedisSettings } from './config.ts'
 import { RedisConnection } from './connection.ts'
 import { loadRedisEnv } from './env.ts'
@@ -122,8 +131,28 @@ export class RedisServiceProvider extends ServiceProvider {
     )
 
     const cacheConfig = read('cache')
-    const cache = createRedisCacheManagerLazily(app, cacheConfig, connection, root, logger)
-    container.singleton(CacheManagerToken, cache.make)
+    // Checked now, so a bad Redis store stops the boot (fail closed), not the first cache call.
+    const { defaultIsRedis } = prepareRedisCacheConfig(cacheConfig)
+    const drivers = app.make(CacheDriverRegistryToken)
+    drivers.extend(
+      REDIS_CACHE_DRIVER,
+      redisCacheDriver({ driver: connection, root, logger: lazyLogger(logger) }),
+    )
+    container.singleton(CacheManagerToken, () => {
+      // Like the framework's own binding: no driver may be added once the manager exists.
+      drivers.seal()
+      return createRedisCacheManager({
+        basePath: app.basePath,
+        clock: { now: () => app.make(ClockToken).now() },
+        config: cacheConfig,
+        driver: connection,
+        root,
+        logger: lazyLogger(logger),
+        drivers: drivers.factories,
+        // The app's connection, looked up (and so opened) only when a `database` store is used.
+        connection: () => app.make(DatabaseConnectionToken),
+      })
+    })
 
     if (read('session.driver') === 'redis') {
       const lifetimeMinutes = read('session.lifetime')
@@ -140,7 +169,7 @@ export class RedisServiceProvider extends ServiceProvider {
       )
     }
 
-    if (cache.defaultIsRedis)
+    if (defaultIsRedis)
       container.singleton(
         IdempotencyStoreToken,
         () =>
@@ -191,45 +220,3 @@ export function redisProvider(options: RedisProviderOptions): new () => RedisSer
 
 /** The package name, as `node strut doctor` shows it. */
 export const name: string = PACKAGE_NAME
-
-function createRedisCacheManagerLazily(
-  app: Application,
-  cacheConfig: unknown,
-  connection: () => RedisConnection,
-  root: KeySpace,
-  logger: () => Logger,
-): {
-  readonly make: () => ReturnType<typeof createRedisCacheManager>
-  readonly defaultIsRedis: boolean
-} {
-  // Built eagerly once to validate the config at register time (fail closed at boot), then
-  // reused: stores inside it are still created on first use.
-  const manager = createRedisCacheManager({
-    basePath: app.basePath,
-    clock: { now: () => app.make(ClockToken).now() },
-    config: cacheConfig,
-    driver: connection,
-    root,
-    logger: lazyLogger(logger),
-  })
-  const defaultIsRedis = isRedisStore(cacheConfig, manager.defaultStore)
-  return { make: () => manager, defaultIsRedis }
-}
-
-function isRedisStore(cacheConfig: unknown, name: string): boolean {
-  const stores =
-    typeof cacheConfig === 'object' && cacheConfig !== null
-      ? (cacheConfig as { stores?: unknown }).stores
-      : undefined
-  const entry =
-    typeof stores === 'object' && stores !== null
-      ? (stores as Record<string, unknown>)[name]
-      : undefined
-  if (entry === undefined) return name === 'redis'
-  if (entry === 'redis') return true
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    (entry as { driver?: unknown }).driver === 'redis'
-  )
-}
