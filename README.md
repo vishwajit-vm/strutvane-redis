@@ -1,8 +1,8 @@
 # strutvane-redis
 
-> **Status: `0.2.0-next.0`, not on npm yet.** Built and tested against the published
-> `@strutvane/framework` `0.2.0-next.1`. The queue driver is
-> **experimental** until framework queues land (0.3).
+> **Status: unreleased successor of `0.2.0-next.1`.** Built and tested against `@strutvane/framework` 0.3.4 (npm)
+> and 0.4.0. The queue driver is **experimental**: it does not plug into the framework's 0.3
+> queues yet.
 
 **`@strutvane/redis`**: Redis and Valkey for [Strutvane](https://github.com/vishwajit-vm/strutvane)
 apps: a cache store, atomic locks, a session store, rate limiting, an idempotency store, and a
@@ -12,7 +12,7 @@ be scoped to a tenant.
 | | |
 |---|---|
 | Package | `@strutvane/redis` |
-| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.2.0-next.0` (peer), Redis 6.2+ or Valkey 7.2+ |
+| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0` (peer), Redis 6.2+ or Valkey 7.2+ |
 | Client | [`@redis/client`](https://www.npmjs.com/package/@redis/client) (MIT, official, no runtime dependencies) |
 | License | MIT |
 
@@ -91,12 +91,29 @@ if (!limit.allowed) throw new RateLimitedError({ retryAfter: limit.retryAfterSec
 |---|---|---|
 | `RedisConnectionToken` | the shared, lazily opened connection (`health()` for readiness probes) | always |
 | `RedisKeySpaceToken`, `RedisLocksToken`, `RedisRateLimiterToken` | key prefixes, locks, limiter | always |
-| `CacheManagerToken` | the framework's stores plus `redis` and any `driver: 'redis'` store | always (a superset of the framework's) |
+| `CacheManagerToken` | the framework's own manager (`memory`, `file`, `database`, other packages' drivers) plus an implicit `redis` store | always (a superset of the framework's) |
 | `SessionStoreToken` | `RedisSessionStore` | `SESSION_DRIVER=redis` |
 | `IdempotencyStoreToken` | `RedisIdempotencyStore` | the default cache store is a Redis store |
 
 With `CACHE_STORE=redis`, the framework's `throttle` middleware counts in Redis, so `throttle:api`
 holds across every server.
+
+The provider registers the `redis` cache driver in the framework's `CacheDriverRegistryToken`, so
+any store in `config/cache.ts` can use it next to the framework's stores:
+
+```ts
+stores: {
+  file: { driver: 'file', path: 'storage/framework/cache' },
+  database: { driver: 'database' },                 // still the framework's, on the app's connection
+  redis: { driver: 'redis', max_value_bytes: 1_048_576 },
+  reports: { driver: 'redis', area: 'reports' },    // keys: <prefix>reports:…
+}
+```
+
+A Redis store takes `driver`, `area` (default `cache`; not `session`, `lock`, `rate`,
+`idempotency`, `queue` or `signature`) and `max_value_bytes`. A `redis` store exists even when
+`config/cache.ts` names none. `Cache.lock()` on a Redis store is not supported yet
+(`cache_locks_unsupported`): use `RedisLocksToken`.
 
 ### Upgrading from 0.2.0-next.0: the key prefix changed
 
@@ -139,13 +156,14 @@ import { RedisQueueDriver } from '@strutvane/redis/queue'
 ```
 
 `QueueDriver` (push, pop with a visibility timeout, ack, release with delay, size, clear) and a
-Redis implementation laid out like Laravel's. Not wired into the app until the framework defines
-queues; expect breaking changes.
+Redis implementation laid out like Laravel's. It predates the framework's 0.3 queues and does not
+implement their driver contract yet, so nothing in the app uses it; expect breaking changes.
 
 ## Not built yet
 
 - Sentinel and cluster (node-redis supports both; they plug in behind the same driver seam).
-- Cache tags (the framework's cache contract has none).
+- `Cache.lock()` on Redis stores (the framework's optional `CacheLockStore`); `RedisLocksToken` works today.
+- A queue driver for the framework's 0.3 queues.
 - Binding the used-signature store and the rate-limit store separately from the cache: the framework
   doesn't export those tokens yet (see `NEXT.md`).
 - Broadcasting (pub/sub) for realtime.

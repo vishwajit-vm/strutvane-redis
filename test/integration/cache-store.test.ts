@@ -72,9 +72,15 @@ describe.skipIf(skip)(title('RedisCacheStore: the CacheStore contract'), () => {
       Array.from({ length: 200 }, (_, i) => (i % 2 === 0 ? cache : other).increment('hits', 1, 60)),
     )
     expect(await cache.get('hits')).toBe(200)
-    const before = await cache.ttl('hits')
+    const before = (await cache.ttl('hits')) ?? 0
+    expect(before).toBeGreaterThan(50)
     await cache.increment('hits', 5, 1)
-    expect(await cache.ttl('hits')).toBe(before) // an existing counter keeps its expiry
+    // An existing counter keeps its expiry: a reset would read 1. `ttl()` rounds up to whole
+    // seconds, so a slow machine can cross a second boundary between the two reads; the value
+    // may drop, never rise, and never fall to the 1 s the increment asked for.
+    const after = (await cache.ttl('hits')) ?? 0
+    expect(after).toBeLessThanOrEqual(before)
+    expect(after).toBeGreaterThan(1)
     expect(await cache.decrement('hits', 5)).toBe(200)
     await cache.put('text', 'abc')
     expect(await cache.increment('text', 2)).toBe(2) // not a counter: starts over
