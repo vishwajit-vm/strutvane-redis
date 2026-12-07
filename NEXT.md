@@ -8,7 +8,15 @@ Goal: install into framework 0.3 / 0.4 apps (0.2.0-next.1 declared `^0.2.0-next.
 - **Fix:** the provider registers the `redis` driver in `CacheDriverRegistryToken` and builds the manager with the framework's `createCacheManager` (drivers + app connection). Before, its own copy broke the framework's `database` store and dropped other packages' drivers. Implicit `redis` store and boot-time `area` checks kept; `max_value_bytes` accepted. Tests: `test/unit/provider-cache.test.ts` (real SQLite `database` store next to Redis, another package's driver, limits, fail-closed boot).
 - Changeset `framework-0-3-0-4.md` (minor). Note: `.changeset/pre.json` is in exit mode, so `changeset version` gives **0.2.0** (the 0.2.0-next.1 line exits), not 0.3.0.
 - Gate (Windows, Node 24.21.0, npm 11.19.0, Docker not used; *agent-reported*): `npm run ci` on 0.3.4: 11 files, 84 tests; on a 0.4.0 tarball (`npm install --no-save`, then restored with `npm ci`): 84 tests. Logs: `packages/_work/_test-logs/redis-03-*`.
-- **Not run:** `npm run test:integration` (needs Docker; local Docker was hung). CI does not run it either (the synced workflow runs `npm run ci` only), so the Redis-server suites need a run on a machine with Docker before release.
+- **Integration (2026-12-07, Windows, Node 24.21.0, npm 11.19.0, Docker 29.8.2, Redis 8.2.10-alpine with ACL users + TLS; *agent-reported*):** `npm run test:integration`: 18 files, 158 tests, 0 skipped.
+  - Framework 0.3.4 (lockfile): 5 runs, 158/158 each (runs 1–2 before the test fix, 3–5 after).
+  - Framework 0.4.0 (`npm install --no-save @strutvane/framework@0.4.0`, then restored with `npm ci`): run 1 158/158; run 2 **156/158**; runs 3–5 after the fix 158/158 each.
+  - The 2 failures in 0.4.0 run 2 were timing races in the tests, not the code or the framework version (neither test touches the framework). Both are fixed and the fixes check the same behaviour:
+    - `cache-store.test.ts` "keeps a fixed window": compared two whole-second `ttl()` reads exactly (59 vs 58 when a second boundary passed between them). It now checks the expiry did not reset to the 1 s the second increment asked for (`1 < after ≤ before`).
+    - `rate-limiter.test.ts` "fixed: opens again after the window": three hits one after another had to fit in a 1.5 s window, and under load they took longer (the test ran 3.9 s). Each round of three now goes out in parallel and is checked as a sorted `allowed/remaining` set (`false/0, true/0, true/1`). The sleep starts after the replies, so it always outlasts the window.
+  - Logs: `packages/_work/_test-logs/redis-03-int-fw034-run{1..5}.log`, `redis-03-int-fw040-run{1..5}.log`. Every run removed its own `strutvane-redis-test-*` container.
+- Gate after the test fix: `npm run ci` 3x green, 11 files, 84/84 each (`redis-03-gate-run{1..3}.log`).
+- CI still does not run the integration suite (the synced workflow runs `npm run ci` only).
 - Follow-ups: `Cache.lock()` on Redis stores (framework's optional `CacheLockStore`); a driver for the framework 0.3 queue contract.
 
 

@@ -30,13 +30,18 @@ describe.skipIf(skip)(title('RedisRateLimiter'), () => {
     it(`${algorithm}: opens again after the window, and clear() resets`, async () => {
       const limiter = new RedisRateLimiter({ driver: connect(), space: space().area('rate') })
       const limit = { max: 2, windowSeconds: 1.5, algorithm }
-      expect((await limiter.hit('k', limit)).remaining).toBe(1)
-      expect((await limiter.hit('k', limit)).allowed).toBe(true)
-      expect((await limiter.hit('k', limit)).allowed).toBe(false)
+      // The three hits of a round go out together, so they land inside one window even when a
+      // loaded machine makes each round trip slow (sequential hits once took > 1.5 s in total and
+      // the window closed between them). The sleep starts after the round's replies, so it always
+      // outlasts the window that round opened.
+      // Each entry is "allowed/remaining", sorted, because parallel replies arrive in any order.
+      const round = async (): Promise<readonly string[]> =>
+        (await Promise.all([1, 2, 3].map(() => limiter.hit('k', limit))))
+          .map((result) => `${result.allowed}/${result.remaining}`)
+          .sort((a, b) => a.localeCompare(b))
+      expect(await round()).toEqual(['false/0', 'true/0', 'true/1'])
       await sleep(1600)
-      expect((await limiter.hit('k', limit)).allowed).toBe(true)
-      await limiter.hit('k', limit)
-      expect((await limiter.hit('k', limit)).allowed).toBe(false)
+      expect(await round()).toEqual(['false/0', 'true/0', 'true/1'])
       await limiter.clear('k')
       expect((await limiter.hit('k', limit)).allowed).toBe(true)
     })
