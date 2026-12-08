@@ -13,7 +13,7 @@
  */
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -198,13 +198,27 @@ export default async function setup(project: TestProject): Promise<() => Promise
   }
   try {
     await docker(args, 300_000)
-    if (tls) await docker(['cp', `${certs}${'/'}.`, `${name}:/tls`])
+    if (tls) {
+      // `docker cp` keeps the host file's owner and mode. On Linux, openssl writes server.key as
+      // 0600 for the runner's user, and redis-server runs as its own `redis` user, so it couldn't
+      // read the key and exited before answering PING (first CI run, strutvane-tooling#6). These
+      // are throwaway test certificates in a private temp folder, so making them readable is safe.
+      // Windows hosts have no Unix modes, which is why this never showed locally.
+      for (const file of readdirSync(certs)) chmodSync(join(certs, file), 0o644)
+      await docker(['cp', `${certs}${'/'}.`, `${name}:/tls`])
+    }
     await docker(['start', name])
     const deadline = Date.now() + 60_000
     for (;;) {
       const pong = await docker(['exec', name, 'redis-cli', 'ping'], 10_000).catch(() => '')
       if (pong === 'PONG') break
-      if (Date.now() > deadline) throw new Error(`Redis container ${name} did not answer PING`)
+      if (Date.now() > deadline) {
+        // Say why: the server's own last lines (a bad flag, an unreadable file) beat a bare timeout.
+        const logs = await docker(['logs', '--tail', '20', name], 20_000).catch(() => '')
+        throw new Error(
+          `Redis container ${name} did not answer PING.${logs === '' ? '' : ` Its last log lines:\n${logs}`}`,
+        )
+      }
       await new Promise((resolve) => setTimeout(resolve, 250))
     }
     project.provide('redis', {
