@@ -199,11 +199,13 @@ export default async function setup(project: TestProject): Promise<() => Promise
   try {
     await docker(args, 300_000)
     if (tls) {
-      // `docker cp` keeps the host file's owner and mode. On Linux, openssl writes server.key as
-      // 0600 for the runner's user, and redis-server runs as its own `redis` user, so it couldn't
-      // read the key and exited before answering PING (first CI run, strutvane-tooling#6). These
-      // are throwaway test certificates in a private temp folder, so making them readable is safe.
-      // Windows hosts have no Unix modes, which is why this never showed locally.
+      // `docker cp` keeps the host's owner and modes. On Linux, mkdtemp makes the folder 0700 and
+      // openssl writes server.key 0600, both for the runner's user, while redis-server runs as its
+      // own `redis` user: it got "Permission denied" on /tls and exited before answering PING
+      // (first CI runs, strutvane-tooling#6). These are throwaway test certificates, so making the
+      // folder enterable and the files readable is safe. Windows hosts have no Unix modes, which
+      // is why this never showed locally.
+      chmodSync(certs, 0o755)
       for (const file of readdirSync(certs)) chmodSync(join(certs, file), 0o644)
       await docker(['cp', `${certs}${'/'}.`, `${name}:/tls`])
     }
