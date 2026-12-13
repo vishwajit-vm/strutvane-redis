@@ -1,7 +1,7 @@
 # strutvane-redis
 
-> **Status: unreleased successor of `0.2.0-next.1`.** Built and tested against `@strutvane/framework` 0.3.4 (npm)
-> and 0.4.0. The queue driver is **experimental**: it does not plug into the framework's 0.3
+> **Status:** works with `@strutvane/framework` 0.3, 0.4 and 0.5; its tests run against 0.5.0 (npm).
+> The queue driver is **experimental**: it does not plug into the framework's 0.3
 > queues yet.
 
 **`@strutvane/redis`**: Redis and Valkey for [Strutvane](https://github.com/vishwajit-vm/strutvane)
@@ -12,15 +12,17 @@ be scoped to a tenant.
 | | |
 |---|---|
 | Package | `@strutvane/redis` |
-| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0` (peer), Redis 6.2+ or Valkey 7.2+ |
+| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0 || ^0.5.0` (peer), Redis 6.2+ or Valkey 7.2+ |
 | Client | [`@redis/client`](https://www.npmjs.com/package/@redis/client) (MIT, official, no runtime dependencies) |
 | License | MIT |
 
 ## Install
 
 ```bash
-node strut install:redis      # today: node strut add redis
+node strut add redis          # installs the package and runs its installer
 ```
+
+With framework 0.5 or later, `npm install @strutvane/redis` followed by `node strut install:redis` does the same; framework 0.3 and 0.4 have only `node strut add redis`.
 
 The installer (idempotent; `node strut remove redis` reverses it):
 

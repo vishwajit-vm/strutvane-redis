@@ -1,5 +1,11 @@
 # @strutvane/redis
 
+## 0.2.1
+
+### Patch Changes
+
+- Works with `@strutvane/framework` 0.5: the peer dependency and `strutvane.compat` now accept `^0.5.0` as well, so the 0.5 CLI installs the package (`node strut add redis`, or `npm install @strutvane/redis` then `node strut install:redis`). The tests now run against framework 0.5.0. No code changes.
+
 ## 0.2.0
 
 ### Minor Changes
