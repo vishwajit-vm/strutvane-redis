@@ -10,7 +10,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       include: ['test/**/*.test.ts'],
-      globalSetup: ['test/integration/global-setup.ts'],
+      globalSetup: ['test/support/run-hygiene.ts', 'test/integration/global-setup.ts'],
       testTimeout: 30_000,
       hookTimeout: 120_000,
       coverage: {

@@ -11,6 +11,7 @@ export default mergeConfig(
   sharedConfig,
   defineConfig({
     test: {
+      globalSetup: ['test/support/run-hygiene.ts'],
       exclude: ['test/integration/**', 'node_modules/**', 'dist/**'],
       coverage: {
         exclude: [

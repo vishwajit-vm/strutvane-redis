@@ -18,6 +18,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { TestProject } from 'vitest/node'
+import {
+  containerLabels,
+  removeContainer,
+  sweepStaleContainers,
+  trackContainer,
+} from '../support/docker-hygiene.ts'
 
 const run = promisify(execFile)
 const IMAGE = process.env['REDIS_TEST_IMAGE'] ?? 'redis:8.2.10-alpine'
@@ -139,11 +145,14 @@ export default async function setup(project: TestProject): Promise<() => Promise
     return async () => {}
   }
 
+  // A run that was killed earlier may have left its container (and volume) behind.
+  await sweepStaleContainers()
   const name = `strutvane-redis-test-${process.pid}-${randomBytes(4).toString('hex')}`
   const certs = mkdtempSync(join(tmpdir(), 'strutvane-redis-tls-'))
   const tls = await makeCertificates(certs)
   const args = [
     'create',
+    ...containerLabels(),
     '--name',
     name,
     '-p',
@@ -192,8 +201,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
         ]
       : []),
   ]
+  // Removed on exit or a termination signal too, if the normal cleanup never runs. `-v` takes the
+  // image's anonymous `/data` volume with it (plain `rm -f` left one volume per run behind).
+  const untrack = trackContainer(name)
   const cleanup = async (): Promise<void> => {
-    await docker(['rm', '-f', name], 60_000).catch(() => undefined)
+    await removeContainer(name)
+    untrack()
     rmSync(certs, { recursive: true, force: true })
   }
   try {
