@@ -1,5 +1,11 @@
 # @strutvane/redis
 
+## 0.2.2
+
+### Patch Changes
+
+- The provider now adds the English message catalog (`REDIS_MESSAGES_EN`) to the app at boot, so a `redis_unavailable` or `lock_timeout` problem has its friendly detail ("The server is busy. Please try again in a moment.") instead of a title only. The cause (host, port, server reply) still stays in the log.
+
 ## 0.2.1
 
 ### Patch Changes
