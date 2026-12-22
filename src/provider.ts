@@ -34,7 +34,12 @@ import {
   SessionStoreToken,
 } from '@strutvane/framework'
 import type { Logger } from '@strutvane/framework/contracts'
-import { ClockToken, ErrorRegistryToken, LoggerToken } from '@strutvane/framework/core'
+import {
+  ClockToken,
+  defineMessages,
+  ErrorRegistryToken,
+  LoggerToken,
+} from '@strutvane/framework/core'
 import { INTERNAL_AREAS } from './areas.ts'
 import {
   createRedisCacheManager,
@@ -45,7 +50,7 @@ import {
 import { describeSettings, type RedisSettings, resolveRedisSettings } from './config.ts'
 import { RedisConnection } from './connection.ts'
 import { loadRedisEnv } from './env.ts'
-import { PACKAGE_NAME, REDIS_ERRORS } from './errors.ts'
+import { PACKAGE_NAME, REDIS_ERRORS, REDIS_MESSAGES_EN } from './errors.ts'
 import { RedisIdempotencyStore } from './idempotency-store.ts'
 import { KeySpace } from './keys.ts'
 import { lazyLogger } from './lazy-logger.ts'
@@ -184,6 +189,12 @@ export class RedisServiceProvider extends ServiceProvider {
     const registry = app.make(ErrorRegistryToken)
     for (const definition of REDIS_ERRORS)
       if (registry.get(definition.code) === undefined) registry.register(definition)
+    // The client-facing title and detail of each code. Registering the codes alone gave a
+    // problem with a title and no detail. `addMessages` is looked up at run time because older
+    // framework lines lack it.
+    const addMessages: unknown = Reflect.get(app, 'addMessages')
+    if (typeof addMessages === 'function')
+      Reflect.apply(addMessages, app, [defineMessages('en', { ...REDIS_MESSAGES_EN })])
     const settings = this.#settings
     if (settings === undefined || app.environment !== 'production') return
     const logger = app.make(LoggerToken).child({ component: 'redis' })

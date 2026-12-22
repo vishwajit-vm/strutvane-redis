@@ -19,6 +19,7 @@ import {
 import { ErrorRegistryToken, LoggerToken } from '@strutvane/framework/core'
 import { afterAll, describe, expect, it } from 'vitest'
 import { RedisCacheStore } from '../../src/cache-store.ts'
+import { lockTimeout, redisUnavailable } from '../../src/errors.ts'
 import { RedisIdempotencyStore } from '../../src/idempotency-store.ts'
 import { RedisLocks } from '../../src/lock.ts'
 import { name, RedisServiceProvider, redisProvider } from '../../src/provider.ts'
@@ -81,6 +82,62 @@ describe('RedisServiceProvider', () => {
     expect(app.make(ErrorRegistryToken).get('lock_timeout')?.owner).toBe(name)
     await app.shutdown()
     expect(connection.closed).toBe(true)
+  })
+
+  it('a Redis error that reaches a response has its catalog title and detail', async () => {
+    const base2 = mkdtempSync(join(tmpdir(), 'sv-redis-problem-'))
+    const app = Application.configure({
+      basePath: base2,
+      env: {
+        APP_NAME: 'Problem Test',
+        APP_ENV: 'testing',
+        APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
+        APP_URL: 'http://localhost',
+      },
+    })
+      .withConfig({
+        app: defineConfig((e) => ({ name: e.string('APP_NAME', 'x'), env: 'testing' })),
+      })
+      .withProviders([redisProvider({ env: { REDIS_PORT: '1' } })])
+      .withRouting({
+        api: (router) => {
+          router.get('/down', () => {
+            throw redisUnavailable('connect', new Error('ECONNREFUSED 10.0.0.5:6379'))
+          })
+          router.get('/busy', () => {
+            throw lockTimeout('reports:build', 10)
+          })
+        },
+      })
+      .create()
+    app.container.value(LoggerToken, new MemoryLogger())
+    await app.boot()
+    try {
+      const ask = async (path: string) => {
+        const response = await app.handle(
+          new Request(`http://localhost/api${path}`, { headers: { accept: 'application/json' } }),
+        )
+        return { response, body: (await response.json()) as Record<string, unknown> }
+      }
+      const down = await ask('/down')
+      expect(down.response.status).toBe(503)
+      expect(down.response.headers.get('retry-after')).toBe('1')
+      expect(down.body['code']).toBe('redis_unavailable')
+      expect(down.body['title']).toBe('Service temporarily unavailable')
+      expect(down.body['detail']).toBe('The server is busy. Please try again in a moment.')
+      // The cause (host, port, reply) stays in the log.
+      expect(JSON.stringify(down.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.5|connect/)
+      const busy = await ask('/busy')
+      expect(busy.response.status).toBe(503)
+      expect(busy.body['code']).toBe('lock_timeout')
+      expect(busy.body['detail']).toBe(
+        'Someone else is working on this right now. Please try again.',
+      )
+      expect(JSON.stringify(busy.body)).not.toContain('reports:build')
+    } finally {
+      await app.shutdown()
+      rmSync(base2, { recursive: true, force: true })
+    }
   })
 
   it('leaves sessions and idempotency to the framework unless Redis is chosen', async () => {
