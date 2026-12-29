@@ -1,5 +1,9 @@
 # strutvane-redis
 
+[![npm](https://img.shields.io/npm/v/@strutvane/redis)](https://www.npmjs.com/package/@strutvane/redis)
+
+**npm:** [`@strutvane/redis`](https://www.npmjs.com/package/@strutvane/redis) · **Changelog:** [CHANGELOG.md](CHANGELOG.md) · **Docs:** [strutvane-docs.vercel.app](https://strutvane-docs.vercel.app/)
+
 > **Status:** works with `@strutvane/framework` 0.3, 0.4 and 0.5; its tests run against 0.5.0 (npm).
 > The queue driver is **experimental**: it does not plug into the framework's 0.3
 > queues yet.
