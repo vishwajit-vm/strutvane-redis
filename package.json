@@ -82,14 +82,14 @@
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "strutvane": {
-    "compat": "^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0",
+    "compat": "^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0",
     "installer": "./dist/installer.mjs"
   },
   "dependencies": {
     "@redis/client": "6.3.1"
   },
   "peerDependencies": {
-    "@strutvane/framework": "^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0"
+    "@strutvane/framework": "^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
