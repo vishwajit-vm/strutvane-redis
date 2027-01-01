@@ -1,5 +1,11 @@
 # @strutvane/redis
 
+## 0.2.4
+
+### Patch Changes
+
+- 6d7eabe: Accepts @strutvane/framework 0.7: the peer range and `strutvane.compat` become `^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0`, so the package installs next to framework 0.7.0 and the 0.7 CLI loads it. The lower bound is unchanged.
+
 ## 0.2.3
 
 ### Patch Changes
