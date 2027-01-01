@@ -16,7 +16,7 @@ be scoped to a tenant.
 | | |
 |---|---|
 | Package | `@strutvane/redis` |
-| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0` (peer), Redis 6.2+ or Valkey 7.2+ |
+| Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0` (peer), Redis 6.2+ or Valkey 7.2+ |
 | Client | [`@redis/client`](https://www.npmjs.com/package/@redis/client) (MIT, official, no runtime dependencies) |
 | License | MIT © Vishwajit Mall |
 
