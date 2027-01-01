@@ -18,7 +18,7 @@ be scoped to a tenant.
 | Package | `@strutvane/redis` |
 | Needs | Node 24.3+, npm 11.19+, `@strutvane/framework` `^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0` (peer), Redis 6.2+ or Valkey 7.2+ |
 | Client | [`@redis/client`](https://www.npmjs.com/package/@redis/client) (MIT, official, no runtime dependencies) |
-| License | MIT |
+| License | MIT © Vishwajit Mall |
 
 ## Install
 
@@ -186,3 +186,9 @@ The integration suite starts one uniquely named container (`redis:8.2.10-alpine`
 `REDIS_TEST_IMAGE=valkey/valkey:8-alpine` to try Valkey, or `REDIS_TEST_URL` to use your own server)
 with ACL users and a TLS port, and removes it afterwards. Without Docker running Linux containers,
 it skips with the reason printed.
+
+## Author
+
+Strutvane is created and maintained by **Vishwajit Mall** — [@vishwajitvm](https://github.com/vishwajitvm) · vishwajitmall50@gmail.com
+
+Trademarks: see [TRADEMARKS.md](TRADEMARKS.md).
