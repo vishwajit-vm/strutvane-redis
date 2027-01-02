@@ -1,5 +1,11 @@
 # @strutvane/redis
 
+## 0.2.6
+
+### Patch Changes
+
+- 40e22b8: The npm package now includes CHANGELOG.md, so the upgrade steps for each version can be read in `node_modules` and on npmjs.com (strutvane-tooling#25).
+
 ## 0.2.5
 
 ### Patch Changes
